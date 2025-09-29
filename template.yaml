@@ -14,20 +14,67 @@ Globals:
     LoggingConfig:
       LogFormat: JSON
 Resources:
-  HelloWorldFunction:
-    Type: AWS::Serverless::Function # More info about Function Resource: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#awsserverlessfunction
+  CompleteTaskFunction:
+    Type: AWS::Serverless::Function
     Properties:
-      CodeUri: hello_world/
-      Handler: app.lambda_handler
-      Runtime: python3.13
-      Architectures:
-      - x86_64
+      Handler: app.handler
+      Runtime: python3.10
+      CodeUri: complete_task/
+      Layers:
+        - !Ref UtilLayer
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
       Events:
-        HelloWorld:
-          Type: Api # More info about API Event Source: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#api
+        CompleteTaskApi:
+          Type: Api
           Properties:
-            Path: /hello
+            Path: /tasks/complete
+            Method: post
+  ListTasksFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.handler
+      Runtime: python3.10
+      CodeUri: list_tasks/
+      Layers:
+        - !Ref UtilLayer
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref TasksTable
+      Events:
+        ApiGet:
+          Type: Api
+          Properties:
+            Path: /tasks
             Method: get
+  ProcessStreamFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.handler
+      Runtime: python3.10
+      CodeUri: process_stream/
+      Layers:
+        - !Ref UtilLayer
+      Events:
+        DynamoDBStream:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt TasksTable.StreamArn
+            StartingPosition: TRIM_HORIZON
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: Tasks
+      AttributeDefinitions:
+        - AttributeName: taskId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: taskId
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
   UtilLayer:
     Type: AWS::Serverless::LayerVersion
     Properties:
@@ -35,18 +82,33 @@ Resources:
       Description: Layer com funções utilitárias para validação
       ContentUri: layer/
       CompatibleRuntimes:
-        - python3.9
+        - python3.10
+  CreateTaskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.handler
+      Runtime: python3.10
+      CodeUri: create_task/
+      Layers:
+        - !Ref UtilLayer # referencia da layer 
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /tasks/create
+            Method: post
 Outputs:
   # ServerlessRestApi is an implicit API created out of Events key under Serverless::Function
   # Find out more about other implicit resources you can reference within SAM
   # https://github.com/awslabs/serverless-application-model/blob/master/docs/internals/generated_resources.rst#api
-  HelloWorldApi:
-    Description: API Gateway endpoint URL for Prod stage for Hello World 
+  CreateTaskApi:
+    Description: API Gateway endpoint URL for Prod stage for create_task 
       function
     Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/hello/"
-  HelloWorldFunction:
+  CreateTaskFunction:
     Description: Hello World Lambda Function ARN
-    Value: !GetAtt HelloWorldFunction.Arn
-  HelloWorldFunctionIamRole:
-    Description: Implicit IAM Role created for Hello World function
-    Value: !GetAtt HelloWorldFunctionRole.Arn
+    Value: !GetAtt CreateTaskFunction.Arn
+

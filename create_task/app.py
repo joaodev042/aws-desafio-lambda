@@ -1,42 +1,38 @@
 import json
+import boto3
+import uuid
+from util import valida_tarefa
 
-# import requests
+dynamodb = boto3.resource('dynamodb')
+table = dynamodb.Table('Tasks')
 
+def handler(event, context):
+    try:
+        body = json.loads(event["body"])
+        valida_tarefa(body)  # Valida a descrição da tarefa
 
-def lambda_handler(event, context):
-    """Sample pure Lambda function
+        task_id = str(uuid.uuid4())  # Gera um id único para a tarefa
+        
+        item = {
+            "taskId": task_id,
+            "description": body["description"],
+            "status": "pendente",
+            "createdAt": body.get("createdAt", "")  # Pode gerar a data aqui também caso queira
+        }
 
-    Parameters
-    ----------
-    event: dict, required
-        API Gateway Lambda Proxy Input Format
+        table.put_item(Item=item)  # Grava no DynamoDB
 
-        Event doc: https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html#api-gateway-simple-proxy-for-lambda-input-format
-
-    context: object, required
-        Lambda Context runtime methods and attributes
-
-        Context doc: https://docs.aws.amazon.com/lambda/latest/dg/python-context-object.html
-
-    Returns
-    ------
-    API Gateway Lambda Proxy Output Format: dict
-
-        Return doc: https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html
-    """
-
-    # try:
-    #     ip = requests.get("http://checkip.amazonaws.com/")
-    # except requests.RequestException as e:
-    #     # Send some context about this error to Lambda Logs
-    #     print(e)
-
-    #     raise e
-
-    return {
-        "statusCode": 200,
-        "body": json.dumps({
-            "message": "hello world",
-            # "location": ip.text.replace("\n", "")
-        }),
-    }
+        return {
+            "statusCode": 201,
+            "body": json.dumps({"message": "Tarefa criada", "taskId": task_id})
+        }
+    except ValueError as e:
+        return {
+            "statusCode": 400,
+            "body": json.dumps({"error": str(e)})
+        }
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({"error": "Erro interno"})
+        }

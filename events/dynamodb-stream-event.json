@@ -1,0 +1,34 @@
+{
+  "Records": [
+    {
+      "eventID": "1",
+      "eventName": "INSERT",
+      "dynamodb": {
+        "NewImage": {
+          "description": {"S": "Nova tarefa para inserir"}
+        }
+      }
+    },
+    {
+      "eventID": "2",
+      "eventName": "MODIFY",
+      "dynamodb": {
+        "OldImage": {
+          "description": {"S": "Descrição antiga"}
+        },
+        "NewImage": {
+          "description": {"S": "Descrição modificada"}
+        }
+      }
+    },
+    {
+      "eventID": "3",
+      "eventName": "REMOVE",
+      "dynamodb": {
+        "OldImage": {
+          "description": {"S": "Tarefa removida"}
+        }
+      }
+    }
+  ]
+}
